@@ -11,7 +11,12 @@ from sse_starlette.sse import EventSourceResponse
 from app.config import settings
 from app.models.database import Attachment, Conversation, HealthProfile, Message, User, get_db
 from app.models.schemas import ChatRequest
-from app.prompts.medical import NO_RETRIEVED_EVIDENCE_MESSAGE, build_system_prompt
+from app.prompts.medical import (
+    NO_RETRIEVED_EVIDENCE_MESSAGE,
+    build_closed_book_prompt,
+    build_grounded_query,
+    build_system_prompt,
+)
 from app.routers.auth import get_current_user
 from app.services import rag_service, reasoning_service
 from app.services.cancellation import (
@@ -24,14 +29,6 @@ from app.services.llm_service import llm_service
 from app.services.runtime_service import inspect_runtime
 
 router = APIRouter(prefix="/api", tags=["chat"])
-
-
-def _build_grounded_query(user_query: str) -> str:
-    """Keep the user question intact while reiterating the evidence boundary."""
-    return (
-        f"Question: {user_query}\n\n"
-        "Answer only from the retrieved excerpts. If they do not support the question, abstain."
-    )
 
 
 # Emergency detection keywords — deterministic pre-check before any LLM call
@@ -87,6 +84,7 @@ async def chat(
         await register_active(req_id)
         yield json.dumps({"type": "init", "request_id": req_id})
         selected_model = request.model or settings.ollama_model
+        model_only = request.mode == "model_only"
         normal_mode_required = not (request.mode == "reasoning" and bool(settings.groq_api_key))
         normal_rag_sources: list[dict] | None = None
         if normal_mode_required:
@@ -98,8 +96,11 @@ async def chat(
             if not runtime_status.selected_model_available:
                 yield json.dumps({"type": "error", "content": runtime_status.message or "The selected Ollama model is unavailable."})
                 return
+        if normal_mode_required and not model_only:
             yield json.dumps({"type": "step", "content": "Checking retrieved references..."})
-            normal_rag_sources = rag_service.search(request.message, n_results=3)
+            normal_rag_sources = rag_service.search(
+                request.message, n_results=3, user_id=current_user.id
+            )
             if not normal_rag_sources:
                 yield json.dumps({"type": "token", "content": NO_RETRIEVED_EVIDENCE_MESSAGE})
                 yield json.dumps({"type": "done", "content": "", "conversation_id": None, "request_id": req_id, "sources": []})
@@ -219,6 +220,7 @@ async def chat(
 
                 async for event_json in reasoning_service.reason_stream(
                     request.message,
+                    user_id=current_user.id,
                     attachment_context=attachment_context,
                     image_descriptions=image_descriptions,
                 ):
@@ -248,6 +250,25 @@ async def chat(
                         yield event_json
                     else:
                         yield event_json
+            elif model_only:
+                # Closed-book comparison: the model answers from its own training,
+                # with no retrieval and no sources. The prompt makes it end with
+                # MODEL_ONLY_DISCLAIMER and the UI labels the answer.
+                yield json.dumps(
+                    {"type": "step", "content": "Model-only mode: answering without retrieved sources..."}
+                )
+                async for token in llm_service.chat_stream(
+                    [{"role": "user", "content": request.message}],
+                    build_closed_book_prompt(),
+                    model=selected_model,
+                ):
+                    if await is_cancelled(req_id):
+                        yield json.dumps({"type": "cancelled", "content": "Request cancelled by user."})
+                        break
+                    full_response += token
+                    token_chunks += 1
+                    yield json.dumps({"type": "token", "content": token})
+                sources = []
             else:
                 yield json.dumps(
                     {
@@ -298,7 +319,7 @@ async def chat(
                         image_descriptions=[],
                     )
 
-                    styled_query = _build_grounded_query(request.message)
+                    styled_query = build_grounded_query(request.message)
                     messages = [{"role": "user", "content": styled_query}]
 
                     # Use Groq streaming for normal generation when API key is configured
@@ -408,6 +429,7 @@ async def chat(
                         "conversation_id": conversation_id,
                         "request_id": req_id,
                         "sources": _dedupe_sources(sources),
+                        "model_only": model_only,
                     }
                 )
         finally:

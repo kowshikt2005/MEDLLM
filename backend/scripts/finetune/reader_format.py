@@ -72,6 +72,19 @@ def is_refusal(text: str) -> bool:
     return any(phrase in normalised for phrase in _REFUSAL_PHRASES)
 
 
+# Secondary, looser check: did the model decline in ANY wording? Reported next to
+# the strict rate so "refused, but not in the trained format" is visible.
+_LOOSE_REFUSAL = re.compile(
+    r"(do(es)? not (provide|contain|address|mention|include|support)"
+    r"|can(no|')t answer|cannot (answer|determine)|not enough information|insufficient (information|evidence))",
+)
+
+
+def is_loose_refusal(text: str) -> bool:
+    """True if the answer declines in any common wording (strict match included)."""
+    return is_refusal(text) or bool(_LOOSE_REFUSAL.search(_normalise(text)))
+
+
 def cited_sources(text: str) -> set[int]:
     """Excerpt numbers cited as [Source N], [Source 1, 3] or [Source 1][Source 2]."""
     numbers: set[int] = set()

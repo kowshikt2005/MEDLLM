@@ -27,6 +27,11 @@ class RuntimeStatus:
     message: str | None
 
 
+def canonical_model_name(name: str) -> str:
+    """Ollama's own rule: a model name without a tag means ':latest'."""
+    return name if ":" in name.rsplit("/", 1)[-1] else f"{name}:latest"
+
+
 def _value(item: Any, *names: str) -> Any:
     for name in names:
         if isinstance(item, dict) and name in item:
@@ -69,10 +74,10 @@ def inspect_runtime(
     ]
     models = [
         model for model in models
-        if model.name.lower() not in RETIRED_OLLAMA_MODELS
+        if canonical_model_name(model.name.lower()) not in RETIRED_OLLAMA_MODELS
     ]
 
-    if selected_model.lower() in RETIRED_OLLAMA_MODELS:
+    if canonical_model_name(selected_model.lower()) in RETIRED_OLLAMA_MODELS:
         return RuntimeStatus(
             ollama_available=True,
             selected_model=selected_model,
@@ -85,7 +90,8 @@ def inspect_runtime(
             ),
         )
 
-    selected = next((model for model in models if model.name == selected_model), None)
+    wanted = canonical_model_name(selected_model)
+    selected = next((model for model in models if canonical_model_name(model.name) == wanted), None)
 
     if selected is None:
         return RuntimeStatus(

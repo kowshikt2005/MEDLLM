@@ -47,6 +47,26 @@ UPLOAD_DIR = os.path.join("data", "uploads")
 BATCH_SIZE = 50
 
 
+def tag_upload_chunks(
+    metadatas: list[dict],
+    ids: list[str],
+    user_id: str,
+) -> tuple[list[dict], list[str]]:
+    """
+    Mark upload chunks as owned by one user.
+
+    - corpus="upload" + user_id let rag_service._scope_filter show a user only
+      their own uploads (plus the shared curated corpus).
+    - IDs are prefixed with the user id. chunk_text() builds IDs from filename +
+      content hash, so two users uploading the same file would get identical
+      IDs, and Chroma's upsert would overwrite the first user's chunk (and its
+      owner) with the second's.
+    """
+    tagged_metas = [{**meta, "corpus": "upload", "user_id": user_id} for meta in metadatas]
+    tagged_ids = [f"{user_id}_{chunk_id}" for chunk_id in ids]
+    return tagged_metas, tagged_ids
+
+
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
     file: UploadFile = File(...),
@@ -93,6 +113,7 @@ async def upload_file(
         source_name=file.filename,
         file_type=file_type,
     )
+    chunk_metadatas, chunk_ids = tag_upload_chunks(chunk_metadatas, chunk_ids, current_user.id)
 
     # CHANGE: Embed and store chunks in ChromaDB
     # Only relevant chunks will be retrieved for RAG, not the entire file

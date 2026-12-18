@@ -9,6 +9,7 @@ FastAPI uses these to:
 """
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -55,7 +56,10 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = None  # None = start a new conversation
     attachments: list[str] = []  # List of upload IDs (for multimodal — Phase 2)
     health_context: bool = False  # Whether to include user's health profile in prompt
-    mode: str = "normal"  # "normal" or "reasoning" (Phase 4)
+    # normal = grounded RAG (abstains without evidence); reasoning = Groq agentic;
+    # model_only = closed-book comparison (no retrieval, answers labelled).
+    # Literal makes FastAPI reject any other value with a 422 before our code runs.
+    mode: Literal["normal", "reasoning", "model_only"] = "normal"
     model: str | None = None  # Optional installed Ollama model for normal mode
 
 

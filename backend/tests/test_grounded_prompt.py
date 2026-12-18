@@ -24,7 +24,8 @@ def test_normal_chat_abstains_before_generation_when_retrieval_is_empty():
     ).read_text(encoding="utf-8")
 
     assert "NO_RETRIEVED_EVIDENCE_MESSAGE" in chat_source
-    assert "normal_rag_sources = rag_service.search(request.message, n_results=3)" in chat_source
+    assert "normal_rag_sources = rag_service.search(" in chat_source
+    assert "request.message, n_results=3, user_id=current_user.id" in chat_source
     assert "if not normal_rag_sources:" in chat_source
     assert '"type": "token", "content": NO_RETRIEVED_EVIDENCE_MESSAGE' in chat_source
 

@@ -71,4 +71,44 @@ def test_inspect_runtime_hides_the_retired_medllama_model():
 
     assert status.selected_model_available is False
     assert [model.name for model in status.models] == ["mistral:latest"]
-    assert "retired" in status.message
+    assert "retired" in status.message
+
+def test_inspect_runtime_treats_a_bare_name_as_latest():
+    # Ollama stores "medllm-reader-1.5b" as "medllm-reader-1.5b:latest"; both spellings mean the same model.
+    status = inspect_runtime(
+        FakeClient({"models": [{"name": "medllm-reader-1.5b:latest", "digest": "dad00240aa90"}]}),
+        selected_model="medllm-reader-1.5b",
+        baseline_identifier=None,
+    )
+
+    assert status.selected_model_available is True
+
+
+def test_inspect_runtime_does_not_match_a_different_tag():
+    status = inspect_runtime(
+        FakeClient({"models": [{"name": "qwen2.5:1.5b-instruct", "digest": "65ec06548149"}]}),
+        selected_model="qwen2.5",
+        baseline_identifier=None,
+    )
+
+    assert status.selected_model_available is False
+
+
+def test_canonical_model_name_adds_latest_only_when_untagged():
+    from app.services.runtime_service import canonical_model_name
+
+    assert canonical_model_name("medllm-reader-1.5b") == "medllm-reader-1.5b:latest"
+    assert canonical_model_name("qwen2.5:1.5b-instruct") == "qwen2.5:1.5b-instruct"
+    assert canonical_model_name("user/medllm") == "user/medllm:latest"
+
+
+def test_retired_model_is_blocked_with_or_without_tag():
+    status = inspect_runtime(
+        FakeClient({"models": [{"name": "medllama:latest", "digest": "64b28cb3259a"}]}),
+        selected_model="medllama",
+        baseline_identifier=None,
+    )
+
+    assert status.selected_model_available is False
+    assert "retired" in status.message
+    assert status.models == []

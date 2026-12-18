@@ -14,6 +14,7 @@ from scripts.finetune.reader_format import (
     closed_book_target,
     grounded_target,
     has_disclaimer,
+    is_loose_refusal,
     is_refusal,
     neutralise_study_phrasing,
     parse_verdict,
@@ -49,6 +50,16 @@ def test_is_refusal_tolerates_curly_apostrophe():
 
 def test_is_refusal_rejects_an_ordinary_answer():
     assert not is_refusal("Yes. The sources report lower HbA1c [Source 1].")
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("The retrieved excerpts do not provide information about X. Therefore, I cannot answer.", True),
+    ("The sources do not contain enough information to answer this.", True),
+    ("I can't answer that from the retrieved sources currently available.", True),
+    ("Yes. The sources report lower HbA1c [Source 1].", False),
+])
+def test_is_loose_refusal_catches_refusals_in_any_wording(text, expected):
+    assert is_loose_refusal(text) is expected
 
 
 # ── Grading: citations and disclaimer ───────────────────────────────────────

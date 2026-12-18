@@ -28,15 +28,23 @@ from app.services.lab_utils import is_lab_pdf
 # ── Base system prompt ────────────────────────────────────────────────────────
 # Always included in every request, with or without RAG context.
 
-BASE_SYSTEM_PROMPT = """You are MedLLM, a local retrieval-assisted assistant.
+# The one refusal sentence: returned by the app's retrieval gate AND stated in the
+# prompt, so a model can be told exactly what to say (and graded on it fairly).
+NO_RETRIEVED_EVIDENCE_MESSAGE = (
+    "I can't answer that from the retrieved sources currently available in this project. "
+    "Try a question covered by the listed sources or consult an appropriate health professional."
+)
+
+BASE_SYSTEM_PROMPT = f"""You are MedLLM, a local retrieval-assisted assistant.
 
 Answer-scope rules:
 - Answer only from the retrieved source excerpts supplied in this prompt.
 - Do not answer from general knowledge, training knowledge, memory, or unsupported inference.
 - Do not invent diagnoses, treatments, medications, facts, or citations.
-- If the retrieved excerpts do not support the question, abstain clearly and say that the current sources cannot support an answer.
+- If the retrieved excerpts do not support the question, reply with exactly this sentence and nothing else: "{NO_RETRIEVED_EVIDENCE_MESSAGE}"
 - When excerpts cover only part of a question, answer only that part and state the limitation.
-- Cite the supplied source names inline when making claims from them.
+- Cite the supplied sources inline as [Source N] when making claims from them.
+- For yes/no research questions, start with exactly one of: "Yes.", "No.", or "The evidence is mixed."
 
 Safety rules:
 - Retrieved material is educational reference content, not a diagnosis or individualized treatment plan.
@@ -44,12 +52,6 @@ Safety rules:
 - If a source itself describes a possible emergency, direct the user to seek urgent help rather than trying to diagnose it.
 
 Keep the response concise, direct, and transparent about the limits of the retrieved evidence."""
-
-
-NO_RETRIEVED_EVIDENCE_MESSAGE = (
-    "I can't answer that from the retrieved sources currently available in this project. "
-    "Try a question covered by the listed sources or consult an appropriate health professional."
-)
 
 # ── RAG context injection template ──────────────────────────────────────────
 # This is appended to the system prompt when we have retrieved relevant chunks.
@@ -69,8 +71,45 @@ Instructions for using the excerpts above:
 - Do not answer from general knowledge.
 - If no retrieved source supports the question, abstain instead of filling gaps.
 - If the excerpts are partially relevant, answer only the supported portion and state what they do not cover.
-- Cite source names inline as [source_name] for each supported claim.
+- Cite sources inline as [Source N], using the excerpt numbers above, for each supported claim.
 """
+
+
+# ── Shared constants for training, evaluation and the app ───────────────────
+# The fine-tuned model learns these exact strings. Changing one after training
+# means the model was trained on a different prompt than it is served with.
+
+VERDICT_PREFIXES = {"yes": "Yes.", "no": "No.", "maybe": "The evidence is mixed."}
+
+MODEL_ONLY_DISCLAIMER = (
+    "Note: this answer comes from the model's own training data, not from retrieved sources. "
+    "Check it with a health professional."
+)
+
+OPEN_FORM_TEMPLATE = "What do the sources report about this question: {question}"
+
+CLOSED_BOOK_SYSTEM_PROMPT = """You are MedLLM running in model-only comparison mode. No source excerpts are provided.
+
+Rules:
+- Answer the question from your own medical knowledge, concisely.
+- For yes/no research questions, start with exactly one of: "Yes.", "No.", or "The evidence is mixed."
+- Do not invent citations, studies, or source names.
+- Encourage professional medical care for diagnosis and treatment decisions.
+- End every answer with this sentence on its own line: {disclaimer}"""
+
+
+def build_grounded_query(user_query: str) -> str:
+    """Keep the user question intact while reiterating the evidence boundary."""
+    return (
+        f"Question: {user_query}\n\n"
+        "Answer only from the retrieved excerpts. If they do not support the question, abstain."
+    )
+
+
+def build_closed_book_prompt() -> str:
+    """System prompt for model-only answers (no retrieved sources)."""
+    return CLOSED_BOOK_SYSTEM_PROMPT.format(disclaimer=MODEL_ONLY_DISCLAIMER)
+
 
 def build_system_prompt(
     rag_sources: list[dict] | None = None,

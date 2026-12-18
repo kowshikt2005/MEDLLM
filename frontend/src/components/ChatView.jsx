@@ -20,7 +20,6 @@ import {
   Pause,
   Play,
   Trash,
-  Brain,
   Zap,
 } from "lucide-react"
 import { Link } from "react-router-dom"
@@ -243,8 +242,8 @@ function ChatView() {
     // Call the real streaming API
     const result = await api.chatStream(userText, {
       conversationId,
-      mode: chatMode,         // "normal" or "reasoning" — from toggle button
-      model: chatMode === "normal" ? selectedModel : null,
+      mode: chatMode,         // "normal" | "reasoning" | "model_only" — from the mode select
+      model: chatMode !== "reasoning" ? selectedModel : null,
       attachments: attachmentIds,
       onRequest: (requestId) => {
         setCurrentRequestId(requestId)
@@ -286,6 +285,7 @@ function ChatView() {
           updated[updated.length - 1] = {
             ...lastMsg,
             sources: data.sources || [],
+            modelOnly: Boolean(data.modelOnly),  // answered without retrieved sources
             isComplete: true,   // tells ReasoningSteps to start collapse timer
           }
           return updated
@@ -728,6 +728,12 @@ function ChatView() {
                       />
                     )}
 
+                    {message.sender !== "User" && message.modelOnly && (
+                      <span className="mb-2 inline-block rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                        No sources used — model knowledge only
+                      </span>
+                    )}
+
                     <p className="whitespace-pre-wrap leading-relaxed">{message.text}</p>
 
                     {/* Phase 3: source citations from RAG retrieval */}
@@ -910,7 +916,7 @@ function ChatView() {
                     </button>
                   </Tooltip>
 
-                  {chatMode === "normal" && runtimeStatus?.models?.length > 0 && (
+                  {chatMode !== "reasoning" && runtimeStatus?.models?.length > 0 && (
                     <select
                       value={selectedModel || ""}
                       onChange={(event) => setSelectedModel(event.target.value || null)}
@@ -922,20 +928,23 @@ function ChatView() {
                       ))}
                     </select>
                   )}
-                  {/* Phase 4: Mode toggle — Normal vs Reasoning */}
-                  <Tooltip content={chatMode === "reasoning" ? "Switch to Normal mode" : "Switch to Reasoning mode (slower, more thorough)"}>
-                    <button
-                      onClick={() => setChatMode((m) => m === "normal" ? "reasoning" : "normal")}
-                      className={`inline-flex items-center justify-center rounded-md font-medium transition-colors focus-visible:outline-none h-10 w-10 border ${
-                        chatMode === "reasoning"
-                          ? "bg-purple-100 hover:bg-purple-200 border-purple-300 text-purple-700"
-                          : "bg-gray-50 hover:bg-gray-100 border-gray-200 text-gray-500"
-                      }`}
-                      aria-label="Toggle reasoning mode"
-                    >
-                      <Brain size={18} />
-                    </button>
-                  </Tooltip>
+                  {/* Chat mode: grounded (normal), Groq reasoning, or model-only comparison */}
+                  <select
+                    value={chatMode}
+                    onChange={(event) => setChatMode(event.target.value)}
+                    className={`h-10 rounded-md border px-2 text-xs ${
+                      chatMode === "reasoning"
+                        ? "bg-purple-100 border-purple-300 text-purple-700"
+                        : chatMode === "model_only"
+                          ? "bg-amber-50 border-amber-300 text-amber-800"
+                          : "bg-gray-50 border-gray-200 text-gray-700"
+                    }`}
+                    aria-label="Chat mode"
+                  >
+                    <option value="normal">Normal (sources)</option>
+                    <option value="reasoning">Reasoning</option>
+                    <option value="model_only">Model only (comparison)</option>
+                  </select>
                 </div>
 
                 {isStreaming && (

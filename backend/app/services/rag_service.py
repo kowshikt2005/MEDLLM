@@ -25,10 +25,13 @@ Cosine similarity measures the angle between two vectors:
   - Score of 0.0 = perpendicular = unrelated
   - Score of -1.0 = opposite directions = opposite meaning
 
-ChromaDB returns cosine DISTANCE (0 = identical, 2 = opposite).
-We convert to similarity with: similarity = 1 - (distance / 2)
-This maps the [0, 2] distance range to a [1, 0] similarity range.
-We then threshold at 0.6 to only use genuinely relevant chunks.
+ChromaDB (hnsw:space="cosine") returns cosine DISTANCE = 1 - cosine_similarity
+(0 = identical, 1 = unrelated, 2 = opposite).
+So the true similarity is simply: similarity = 1 - distance.
+
+(An earlier version used 1 - distance/2. That is (1 + cos)/2, a rescaled
+value: its 0.65 cut-off really meant cosine >= 0.30, a much looser gate
+than it looked. RELEVANCE_THRESHOLD below is on the true cosine scale.)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PERSISTENT STORAGE
@@ -53,9 +56,17 @@ COLLECTION_NAME = "medical_knowledge"
 # "ms-marco-MiniLM-L-6-v2" is optimized for semantic relevance ranking
 RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
+# Minimum true cosine similarity for a chunk to count as evidence.
+# Chosen by scripts/calibrate_threshold.py from data/threshold_check_set.json
+# (results: data/eval_results/threshold-calibration.json). On that set every
+# answerable question's best chunk scored >= 0.708 and every unanswerable one
+# <= 0.556; 0.63 is the midpoint. (The old gate was equivalent to 0.30, which
+# let all 20 questions through, including "How do I treat a sunburn?".)
+RELEVANCE_THRESHOLD: float = 0.63
+
 # Module-level singletons — initialized on first use
 _client: chromadb.ClientAPI | None = None
-_collection = None
+_collections: dict = {}  # collection name -> Chroma collection
 _reranker: CrossEncoder | None = None
 
 
@@ -68,36 +79,48 @@ def _resolve_source_name(meta: dict) -> str:
     return source or "Unknown"
 
 
-def _get_collection():
+def _get_collection(name: str = COLLECTION_NAME):
     """
-    Get or create the ChromaDB collection, connecting to persistent storage.
+    Get or create a ChromaDB collection, connecting to persistent storage.
 
     A "collection" in ChromaDB is like a table — it groups related documents.
-    We use ONE collection for all medical knowledge base documents.
+    The app uses COLLECTION_NAME (curated corpus + user uploads). The
+    evaluation uses a separate collection ("pubmedqa_eval") so test data
+    never mixes with what the app answers from.
 
     PersistentClient saves data to disk so it survives server restarts.
     get_or_create_collection either loads an existing collection or makes a new one.
     """
-    global _client, _collection
+    global _client
 
-    if _collection is None:
-        # PersistentClient saves the index to disk at chroma_persist_dir.
-        # No extra settings needed — chromadb 0.5.x works cleanly without them.
-        _client = chromadb.PersistentClient(path=settings.chroma_persist_dir)
-        
-        # Keep metadata minimal for broad chromadb compatibility.
-        # Some builds reject advanced HNSW metadata fields during collection creation.
-        _collection = _client.get_or_create_collection(
-            name=COLLECTION_NAME,
-            # We embed ourselves (embedding_service.py), so we don't want
-            # ChromaDB to also try to embed. That's why we don't set
-            # embedding_function here.
-            metadata={
-                "hnsw:space": "cosine",
-            },
+    if name not in _collections:
+        if _client is None:
+            _client = chromadb.PersistentClient(path=settings.chroma_persist_dir)
+
+        # We embed ourselves (embedding_service.py), so no embedding_function.
+        # "cosine" makes query() return cosine distance = 1 - similarity.
+        _collections[name] = _client.get_or_create_collection(
+            name=name,
+            metadata={"hnsw:space": "cosine"},
         )
 
-    return _collection
+    return _collections[name]
+
+
+def _scope_filter(user_id: str | None) -> dict:
+    """
+    Chroma `where` filter for the app collection.
+
+    Everyone may read the curated corpus; uploads are readable only by the
+    user who uploaded them. Chunks with no corpus tag (legacy ingests) match
+    neither branch, so they are no longer searchable.
+    """
+    if user_id is None:
+        return {"corpus": "curated"}
+    return {"$or": [
+        {"corpus": "curated"},
+        {"$and": [{"corpus": "upload"}, {"user_id": user_id}]},
+    ]}
 
 
 # CHANGE: New function to get/load the cross-encoder reranker model
@@ -123,6 +146,8 @@ def add_documents(
     texts: list[str],
     metadatas: list[dict],
     ids: list[str],
+    *,
+    collection_name: str = COLLECTION_NAME,
 ) -> None:
     """
     Add document chunks to ChromaDB.
@@ -140,7 +165,7 @@ def add_documents(
         using the same IDs causes an error instead of creating duplicates.
         Our ingestion script generates stable IDs based on content hashes.
     """
-    collection = _get_collection()
+    collection = _get_collection(collection_name)
 
     # Embed all texts in one batch (much faster than one at a time)
     embeddings = embed_texts(texts)
@@ -177,13 +202,24 @@ def add_documents(
     )
 
 
-def search(query: str, n_results: int = 3) -> list[dict]:
+def search(
+    query: str,
+    n_results: int = 3,
+    *,
+    user_id: str | None = None,
+    collection_name: str = COLLECTION_NAME,
+    min_score: float | None = None,
+) -> list[dict]:
     """
     Find the N most semantically relevant document chunks for a query.
 
     Simple cosine similarity-based retrieval (no reranking for medical domain):
-    1. Initial retrieval: retrieve top 10 chunks from ChromaDB using cosine similarity
-    2. Filter by threshold (0.65) for high-confidence matches
+    1. Initial retrieval: top 10 candidates from ChromaDB. On the app collection
+       the candidates are limited by _scope_filter(user_id): the curated corpus
+       plus this user's own uploads. Other collections (e.g. the evaluation
+       index) are searched without a scope filter.
+    2. Score = true cosine similarity = 1 - distance; keep scores >= min_score
+       (default RELEVANCE_THRESHOLD).
     3. Return top N results to the LLM
 
     NOTE: Cross-encoder reranking disabled for medical domain.
@@ -204,7 +240,8 @@ def search(query: str, n_results: int = 3) -> list[dict]:
 
         Returns [] if the knowledge base is empty or nothing is relevant.
     """
-    collection = _get_collection()
+    threshold = RELEVANCE_THRESHOLD if min_score is None else min_score
+    collection = _get_collection(collection_name)
 
     # Can't search an empty collection — ChromaDB would throw an error
     if collection.count() == 0:
@@ -213,26 +250,25 @@ def search(query: str, n_results: int = 3) -> list[dict]:
     # Embed the query (same model as used during indexing — MUST be consistent)
     query_embedding = embed_query(query)
 
-    # Retrieve top 10 candidates using cosine similarity
-    initial_n_results = min(10, collection.count())
-    
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=initial_n_results,
-        include=["documents", "metadatas", "distances"],
-    )
+    query_args = {
+        "query_embeddings": [query_embedding],
+        "n_results": min(10, collection.count()),
+        "include": ["documents", "metadatas", "distances"],
+    }
+    if collection_name == COLLECTION_NAME:
+        query_args["where"] = _scope_filter(user_id)
+
+    results = collection.query(**query_args)
 
     docs = results["documents"][0]
     metas = results["metadatas"][0]
     distances = results["distances"][0]
 
-    # Filter by cosine similarity threshold
-    # At 0.65+: documents are semantically very similar
     chunks = []
     for doc, meta, dist in zip(docs, metas, distances):
-        cosine_similarity = 1 - (dist / 2)
-        
-        if cosine_similarity >= 0.65:
+        cosine_similarity = 1 - dist
+
+        if cosine_similarity >= threshold:
             chunks.append({
                 "text": doc,
                 "source": _resolve_source_name(meta),
@@ -348,20 +384,38 @@ def collection_size() -> int:
         return 0
 
 
+def collection_size_of(name: str) -> int:
+    """Number of chunks in a named collection (0 on any error)."""
+    try:
+        return _get_collection(name).count()
+    except Exception:
+        return 0
+
+
 def delete_documents_by_corpus(corpus: str) -> None:
     """Delete only chunks tagged with one corpus value, preserving other data."""
     collection = _get_collection()
     collection.delete(where={"corpus": corpus})
 
+def delete_named_collection(name: str) -> None:
+    """
+    Delete one collection entirely (e.g. to rebuild the evaluation index).
+
+    After deletion, the next _get_collection(name) creates it fresh.
+    """
+    _get_collection(name)  # ensures the client exists
+    _client.delete_collection(name)
+    _collections.pop(name, None)
+
+
 def delete_collection() -> None:
     """
-    Delete ALL documents in the collection.
+    Delete ALL documents in the app collection.
 
     Used by the ingestion script when re-indexing from scratch.
     After deletion, the next call to _get_collection() will create
     a fresh empty collection.
     """
-    global _client, _collection
     if _client:
         _client.delete_collection(COLLECTION_NAME)
-        _collection = None  # Force re-creation on next access
+        _collections.pop(COLLECTION_NAME, None)  # Force re-creation on next access

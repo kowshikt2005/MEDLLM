@@ -231,6 +231,7 @@ async def reason_stream(
     query: str,
     attachment_context: str = "",
     image_descriptions: list[str] | None = None,
+    user_id: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """
     Full agentic reasoning pipeline.
@@ -371,7 +372,7 @@ async def reason_stream(
         else:
             # RAG retrieval for this specific sub-question
             # n_results=2 keeps the context focused; more chunks = more noise
-            rag_chunks = rag_service.search(sq, n_results=2)
+            rag_chunks = rag_service.search(sq, n_results=2, user_id=user_id)
             all_sources.extend(rag_chunks)
             if settings.reasoning_verbose_output:
                 source_preview = ", ".join([

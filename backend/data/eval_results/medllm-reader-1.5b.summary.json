@@ -1,0 +1,51 @@
+{
+  "model": "medllm-reader-1.5b",
+  "n_items": 500,
+  "subsampled": false,
+  "no_rag": {
+    "decision_accuracy": 0.506,
+    "parse_rate": 0.998,
+    "accuracy_when_parsed": 0.507,
+    "disclaimer_rate": 1.0
+  },
+  "retrieved": {
+    "decision_accuracy": 0.57,
+    "parse_rate": 0.9598,
+    "accuracy_when_parsed": 0.5962,
+    "hit_rate": 0.984,
+    "accuracy_on_hits": 0.5772,
+    "accuracy_on_misses": 0.125,
+    "refusal_on_misses": 0.625,
+    "gate_abstentions": 2
+  },
+  "oracle": {
+    "decision_accuracy": 0.614,
+    "parse_rate": 0.966,
+    "accuracy_when_parsed": 0.6356,
+    "false_refusal_rate": 0.01,
+    "citation_rate": 1.0,
+    "citation_validity": 1.0
+  },
+  "unanswerable": {
+    "random": {
+      "correct_refusal_rate": 0.998,
+      "loose_refusal_rate": 0.998
+    },
+    "hard": {
+      "correct_refusal_rate": 0.812,
+      "loose_refusal_rate": 0.812
+    }
+  },
+  "config": {
+    "gen_options": {
+      "temperature": 0,
+      "num_ctx": 4096,
+      "num_predict": 384
+    },
+    "relevance_threshold": 0.63,
+    "embedding_model": "BAAI/bge-large-en-v1.5",
+    "embedding_precision": "fp16 (NVIDIA GeForce RTX 4050 Laptop GPU)",
+    "ollama_model_digest": "dad00240aa90a9f46c160e26dc61a13b97b48c45d2b30293657c546390bdb9df",
+    "ollama_version": "0.40.22"
+  }
+}

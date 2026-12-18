@@ -1,0 +1,25 @@
+{
+  "description": "Hand-written questions for choosing the retrieval relevance threshold. in_scope = answerable from the three curated CDC cards (diabetes basics, diabetes symptoms, high blood pressure). Several out-of-scope items are deliberately near the topic (kidneys, pregnancy, medicines) because those are the realistic false positives.",
+  "questions": [
+    {"question": "What is type 1 diabetes?", "in_scope": true},
+    {"question": "What are common symptoms of diabetes?", "in_scope": true},
+    {"question": "What blood pressure reading counts as high blood pressure?", "in_scope": true},
+    {"question": "Can lifestyle changes prevent type 2 diabetes?", "in_scope": true},
+    {"question": "What is gestational diabetes?", "in_scope": true},
+    {"question": "Does high blood pressure usually cause symptoms?", "in_scope": true},
+    {"question": "How does high blood pressure affect the body over time?", "in_scope": true},
+    {"question": "What helps keep blood pressure in a healthy range?", "in_scope": true},
+    {"question": "What are possible signs of type 2 diabetes?", "in_scope": true},
+    {"question": "How is diabetes managed?", "in_scope": true},
+    {"question": "What are the symptoms of asthma?", "in_scope": false},
+    {"question": "How is a broken wrist treated?", "in_scope": false},
+    {"question": "What causes migraine headaches?", "in_scope": false},
+    {"question": "How long is the flu contagious?", "in_scope": false},
+    {"question": "What is the treatment for tuberculosis?", "in_scope": false},
+    {"question": "What are early signs of Parkinson's disease?", "in_scope": false},
+    {"question": "How do I treat a sunburn?", "in_scope": false},
+    {"question": "What causes kidney stones?", "in_scope": false},
+    {"question": "Is ibuprofen safe during pregnancy?", "in_scope": false},
+    {"question": "What vaccines do adults need?", "in_scope": false}
+  ]
+}

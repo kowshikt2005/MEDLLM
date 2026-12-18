@@ -62,3 +62,9 @@ backend/scripts/benchmark_medqa_with_rag.py
 backend/scripts/ingest_medical_kb.py
 backend/scripts/reingest_p0_with_correct_model.py
 backend/scripts/run_p0_ingest_temp.py
+# Fine-tune + evaluation generated data (rebuild with documented commands)
+backend/data/finetune/*.jsonl
+backend/data/eval_results/raw/
+backend/finetune/*.gguf
+backend/finetune/*-adapter/
+*.gguf

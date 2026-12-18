@@ -1,0 +1,129 @@
+{
+  "embedding_model": "BAAI/bge-large-en-v1.5",
+  "score": "true cosine similarity (1 - Chroma cosine distance)",
+  "check_set": "data/threshold_check_set.json",
+  "rows": [
+    {
+      "question": "What is type 1 diabetes?",
+      "in_scope": true,
+      "top_score": 0.716,
+      "top_source": "Diabetes Basics"
+    },
+    {
+      "question": "What are common symptoms of diabetes?",
+      "in_scope": true,
+      "top_score": 0.78,
+      "top_source": "Symptoms of Diabetes"
+    },
+    {
+      "question": "What blood pressure reading counts as high blood pressure?",
+      "in_scope": true,
+      "top_score": 0.755,
+      "top_source": "About High Blood Pressure"
+    },
+    {
+      "question": "Can lifestyle changes prevent type 2 diabetes?",
+      "in_scope": true,
+      "top_score": 0.775,
+      "top_source": "Diabetes Basics"
+    },
+    {
+      "question": "What is gestational diabetes?",
+      "in_scope": true,
+      "top_score": 0.736,
+      "top_source": "Symptoms of Diabetes"
+    },
+    {
+      "question": "Does high blood pressure usually cause symptoms?",
+      "in_scope": true,
+      "top_score": 0.713,
+      "top_source": "About High Blood Pressure"
+    },
+    {
+      "question": "How does high blood pressure affect the body over time?",
+      "in_scope": true,
+      "top_score": 0.708,
+      "top_source": "About High Blood Pressure"
+    },
+    {
+      "question": "What helps keep blood pressure in a healthy range?",
+      "in_scope": true,
+      "top_score": 0.737,
+      "top_source": "About High Blood Pressure"
+    },
+    {
+      "question": "What are possible signs of type 2 diabetes?",
+      "in_scope": true,
+      "top_score": 0.766,
+      "top_source": "Symptoms of Diabetes"
+    },
+    {
+      "question": "How is diabetes managed?",
+      "in_scope": true,
+      "top_score": 0.729,
+      "top_source": "Diabetes Basics"
+    },
+    {
+      "question": "What are the symptoms of asthma?",
+      "in_scope": false,
+      "top_score": 0.525,
+      "top_source": "Symptoms of Diabetes"
+    },
+    {
+      "question": "How is a broken wrist treated?",
+      "in_scope": false,
+      "top_score": 0.471,
+      "top_source": "About High Blood Pressure"
+    },
+    {
+      "question": "What causes migraine headaches?",
+      "in_scope": false,
+      "top_score": 0.484,
+      "top_source": "Symptoms of Diabetes"
+    },
+    {
+      "question": "How long is the flu contagious?",
+      "in_scope": false,
+      "top_score": 0.496,
+      "top_source": "Diabetes Basics"
+    },
+    {
+      "question": "What is the treatment for tuberculosis?",
+      "in_scope": false,
+      "top_score": 0.487,
+      "top_source": "About High Blood Pressure"
+    },
+    {
+      "question": "What are early signs of Parkinson's disease?",
+      "in_scope": false,
+      "top_score": 0.556,
+      "top_source": "Symptoms of Diabetes"
+    },
+    {
+      "question": "How do I treat a sunburn?",
+      "in_scope": false,
+      "top_score": 0.467,
+      "top_source": "About High Blood Pressure"
+    },
+    {
+      "question": "What causes kidney stones?",
+      "in_scope": false,
+      "top_score": 0.48,
+      "top_source": "Symptoms of Diabetes"
+    },
+    {
+      "question": "Is ibuprofen safe during pregnancy?",
+      "in_scope": false,
+      "top_score": 0.526,
+      "top_source": "Symptoms of Diabetes"
+    },
+    {
+      "question": "What vaccines do adults need?",
+      "in_scope": false,
+      "top_score": 0.538,
+      "top_source": "About High Blood Pressure"
+    }
+  ],
+  "threshold": 0.63,
+  "overlap": false
+}

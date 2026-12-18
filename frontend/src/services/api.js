@@ -153,6 +153,7 @@ async function chatStream(message, options = {}) {
               conversationId: data.conversation_id,
               fullResponse,
               sources: data.sources || [],
+              modelOnly: Boolean(data.model_only),
               requestId,
               cancelled,
             });
