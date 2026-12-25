@@ -1,5 +1,5 @@
 
-FROM C:/Users/kowsh/Desktop/MEDLLM/backend/finetune/medllm-reader-3b-Q4_K_M.gguf
+FROM ./medllm-reader-3b-Q4_K_M.gguf
 TEMPLATE """{{- if .Messages }}
 {{- if or .System .Tools }}<|im_start|>system
 {{- if .System }}

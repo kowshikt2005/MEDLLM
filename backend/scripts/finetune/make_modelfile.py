@@ -13,13 +13,14 @@ Why reuse the base Modelfile:
     comparison consistent. A wrong template is the classic cause of a fine-tune that
     "works in Colab but talks nonsense in Ollama".
 
-Only three things change: FROM points at our GGUF, and temperature 0 / num_ctx 4096
+Only three things change: FROM points at our GGUF (relative to the Modelfile), and temperature 0 / num_ctx 4096
 become defaults (the app's normal chat does not pass these options itself).
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 from pathlib import Path
 
@@ -68,6 +69,17 @@ def make_modelfile(base_modelfile: str, gguf_path: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def relative_from(gguf: Path, modelfile: Path) -> str:
+    """
+    The GGUF path as Ollama should see it from the Modelfile's folder ("./x.gguf").
+
+    Ollama resolves a relative FROM against the Modelfile's directory, so a relative
+    path keeps the committed Modelfile portable (no machine-specific absolute path).
+    """
+    rel = Path(os.path.relpath(Path(gguf).resolve(), Path(modelfile).resolve().parent)).as_posix()
+    return rel if rel.startswith("../") else f"./{rel}"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Write a Modelfile for a fine-tuned GGUF")
     parser.add_argument("--base", required=True, help="base Ollama model, e.g. qwen2.5:1.5b-instruct")
@@ -85,8 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     ).stdout
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(make_modelfile(base, gguf.as_posix()), encoding="utf-8")
-    print(f"Wrote {out_path}  (FROM {gguf.as_posix()})")
+    from_path = relative_from(gguf, out_path)
+    out_path.write_text(make_modelfile(base, from_path), encoding="utf-8")
+    print(f"Wrote {out_path}  (FROM {from_path})")
     return 0
 
 

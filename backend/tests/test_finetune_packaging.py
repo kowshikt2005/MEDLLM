@@ -64,3 +64,13 @@ def test_notebook_config_and_safety_checks_present():
         "train-summary-",
     ):
         assert marker in src, marker
+
+
+def test_gguf_path_is_written_relative_to_the_modelfile(tmp_path):
+    # An absolute path ties the committed Modelfile to one machine (and leaks the
+    # local username); Ollama resolves a relative FROM against the Modelfile's folder.
+    from scripts.finetune.make_modelfile import relative_from
+
+    folder = tmp_path / "finetune"
+    assert relative_from(folder / "m-Q4_K_M.gguf", folder / "Modelfile.3b") == "./m-Q4_K_M.gguf"
+    assert relative_from(tmp_path / "models" / "m.gguf", folder / "Modelfile.3b") == "../models/m.gguf"
