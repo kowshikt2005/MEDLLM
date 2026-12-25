@@ -68,3 +68,6 @@ backend/data/eval_results/raw/
 backend/finetune/*.gguf
 backend/finetune/*-adapter/
 *.gguf
+
+# pytest temporary files (tmp_path)
+backend/.pytest_tmp/

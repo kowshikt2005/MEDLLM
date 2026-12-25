@@ -1,23 +1,23 @@
 # MedLLM roadmap
 
-`README.md` is the current project overview; `CHANGELOG.md` is historical context only.
+`README.md` is the current project overview; `CHANGELOG.md` is historical context only; `docs/learning/build-journal.md` records every step of the fine-tuning work.
 
-## Current local closure state
+## Current state (2026-12-24)
 
-- Normal chat uses an installed Ollama model, checks availability before generation, and never selects retired `medllama:latest`.
-- The starter corpus is three SHA-256-pinned CDC source cards for diabetes and high blood pressure. Its rebuild replaces only `corpus=curated` chunks.
-- Normal mode answers only from retrieved excerpts or gives a deterministic abstention. Citations expose retrieval relevance and original source links.
-- PDF extraction falls back to Tesseract only for pages without selectable text.
-- The QLoRA exploration notebook and optional Groq reasoning architecture remain unchanged.
+- Fine-tune + RAG evidence plan (`docs/superpowers/plans/2026-12-02-medical-finetune-rag-evidence.md`) complete through evaluation, figures and documentation.
+- Two fine-tuned grounded readers in Ollama: `medllm-reader-1.5b` (Apache-2.0 base) and `medllm-reader-3b` (Qwen Research base, non-commercial). Provenance in `backend/model-provenance.json`.
+- Evaluation: 500 held-out PubMedQA questions, three conditions (no RAG / real retrieval / correct abstract) plus refusal tests; mistral 7B reference on the first 150. Results and figures in the README.
+- App: normal (retrieval-gated), model-only comparison, and optional Groq reasoning modes; relevance threshold 0.63 calibrated; uploads scoped per user.
 
-## Next manual checks
+## Next (optional)
 
-1. Record controlled local evaluation evidence before promoting another Ollama model to a baseline.
-2. Manually smoke-test the desktop flow, including model selection, source links, abstention, uploads, and scanned PDFs.
-3. Review source pages and hashes before expanding the small curated corpus.
+1. Teach "The evidence is mixed": more "maybe" training examples (currently 55), retrain the 3B.
+2. Reduce the 3B's 6% false refusals while keeping hard-negative refusal high.
+3. Prompt-engineering baseline: few-shot prompts for the base models vs fine-tuning.
+4. Evaluate on CDC-style questions (the app's own corpus), not only PubMedQA abstracts.
+5. Publish the adapters/GGUF with a model card (results, licences, limitations) if desired.
 
 ## Not in scope
 
 - Restoring or recommending `medllama:latest`.
-- Publishing a medical-accuracy benchmark or currentness guarantee.
-- Reworking the QLoRA notebook or optional reasoning-mode architecture.
+- Any clinical accuracy or currentness claim.

@@ -96,3 +96,37 @@ async def test_model_only_with_unavailable_model_emits_error(harness):
     state["available"] = False
     events = await _collect("model_only")
     assert events[-1]["type"] == "error"
+
+
+async def _collect_with_db(mode: str):
+    db = FakeDB()
+    request = ChatRequest(message="Is metformin first-line?", mode=mode, model="m")
+    stream = await chat_router.chat(request, db=db, current_user=SimpleNamespace(id="u1"))
+    return [json.loads(event) async for event in stream], db
+
+
+@pytest.mark.asyncio
+async def test_model_only_answer_always_carries_the_disclaimer(harness):
+    # The fake model answers WITHOUT the disclaimer; the saved answer must still have it,
+    # so a reloaded conversation can never look source-backed.
+    from app.prompts.medical import MODEL_ONLY_DISCLAIMER
+    from app.models.database import Message
+
+    events, db = await _collect_with_db("model_only")
+    streamed = "".join(e["content"] for e in events if e["type"] == "token")
+    saved = [m.content for m in db.added if isinstance(m, Message) and m.role == "assistant"]
+    assert streamed.endswith(MODEL_ONLY_DISCLAIMER)
+    assert saved and saved[0].endswith(MODEL_ONLY_DISCLAIMER)
+
+
+@pytest.mark.asyncio
+async def test_model_only_does_not_duplicate_an_existing_disclaimer(harness, monkeypatch):
+    from app.prompts.medical import MODEL_ONLY_DISCLAIMER
+
+    async def stream_with_disclaimer(messages, system_prompt="", model=None):
+        yield "Yes. Answer.\n\n" + MODEL_ONLY_DISCLAIMER
+
+    monkeypatch.setattr(chat_router.llm_service, "chat_stream", stream_with_disclaimer)
+    events, _ = await _collect_with_db("model_only")
+    streamed = "".join(e["content"] for e in events if e["type"] == "token")
+    assert streamed.count(MODEL_ONLY_DISCLAIMER) == 1

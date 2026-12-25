@@ -4,27 +4,63 @@
   "subsampled": false,
   "no_rag": {
     "decision_accuracy": 0.502,
-    "parse_rate": 0.86,
-    "accuracy_when_parsed": 0.5837,
-    "disclaimer_rate": 0.054
+    "parse_rate": 0.856,
+    "accuracy_when_parsed": 0.5864,
+    "disclaimer_rate": 0.054,
+    "recall": {
+      "yes": 0.8219,
+      "no": 0.0655,
+      "maybe": 0.0
+    },
+    "predicted": {
+      "yes": 403,
+      "no": 24,
+      "maybe": 1,
+      "unparsed_or_refused": 72
+    },
+    "balanced_accuracy": 0.2958
   },
   "retrieved": {
-    "decision_accuracy": 0.458,
-    "parse_rate": 0.7631,
-    "accuracy_when_parsed": 0.6026,
+    "decision_accuracy": 0.45,
+    "parse_rate": 0.751,
+    "accuracy_when_parsed": 0.6016,
     "hit_rate": 0.984,
-    "accuracy_on_hits": 0.4654,
+    "accuracy_on_hits": 0.4573,
     "accuracy_on_misses": 0.0,
     "refusal_on_misses": 0.375,
-    "gate_abstentions": 2
+    "gate_abstentions": 2,
+    "recall": {
+      "yes": 0.7466,
+      "no": 0.0417,
+      "maybe": 0.0
+    },
+    "predicted": {
+      "yes": 358,
+      "no": 16,
+      "maybe": 0,
+      "unparsed_or_refused": 126
+    },
+    "balanced_accuracy": 0.2628
   },
   "oracle": {
-    "decision_accuracy": 0.47,
-    "parse_rate": 0.77,
-    "accuracy_when_parsed": 0.6104,
+    "decision_accuracy": 0.462,
+    "parse_rate": 0.76,
+    "accuracy_when_parsed": 0.6079,
     "false_refusal_rate": 0.01,
     "citation_rate": 0.0949,
-    "citation_validity": 0.7021
+    "citation_validity": 0.7021,
+    "recall": {
+      "yes": 0.7671,
+      "no": 0.0417,
+      "maybe": 0.0
+    },
+    "predicted": {
+      "yes": 363,
+      "no": 17,
+      "maybe": 0,
+      "unparsed_or_refused": 120
+    },
+    "balanced_accuracy": 0.2696
   },
   "unanswerable": {
     "random": {

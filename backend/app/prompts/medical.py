@@ -106,6 +106,17 @@ def build_grounded_query(user_query: str) -> str:
     )
 
 
+def _normalise(text: str) -> str:
+    """Case-fold, straighten curly apostrophes, collapse whitespace."""
+    text = (text or "").replace("\u2019", "'").replace("\u2018", "'")
+    return " ".join(text.casefold().split())
+
+
+def has_model_only_disclaimer(text: str) -> bool:
+    """True if a model-only answer contains MODEL_ONLY_DISCLAIMER (wrapping/case ignored)."""
+    return _normalise(MODEL_ONLY_DISCLAIMER) in _normalise(text)
+
+
 def build_closed_book_prompt() -> str:
     """System prompt for model-only answers (no retrieved sources)."""
     return CLOSED_BOOK_SYSTEM_PROMPT.format(disclaimer=MODEL_ONLY_DISCLAIMER)

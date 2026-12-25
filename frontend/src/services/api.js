@@ -122,13 +122,16 @@ async function chatStream(message, options = {}) {
     let resultConversationId = conversationId;
     let requestId = null;
     let cancelled = false;
+    let finished = false;   // saw a "done" or "error" event
+    let buffer = '';        // a network chunk can end mid-line; keep the partial line
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
 
-      const text = decoder.decode(value, { stream: true });
-      const lines = text.split('\n');
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();  // last element is an incomplete line (or '')
 
       for (const line of lines) {
         if (!line.startsWith('data: ')) continue;
@@ -146,7 +149,13 @@ async function chatStream(message, options = {}) {
             onStep(data.content);
           } else if (data.type === 'cancelled') {
             cancelled = true;
+          } else if (data.type === 'error') {
+            // e.g. the selected model is not installed or Ollama is down: the backend
+            // sends this and ends the stream without a "done" event.
+            finished = true;
+            onError(data.content || 'The server reported an error.');
           } else if (data.type === 'done') {
+            finished = true;
             resultConversationId = data.conversation_id;
             requestId = data.request_id || requestId;
             onDone({
@@ -159,9 +168,14 @@ async function chatStream(message, options = {}) {
             });
           }
         } catch {
-          // Ignore partial/malformed chunks.
+          // Ignore malformed lines.
         }
       }
+    }
+
+    if (!finished) {
+      // The stream closed without "done" or "error" (server crash, dropped connection).
+      onError('The response stream ended unexpectedly.');
     }
 
     return { conversationId: resultConversationId, fullResponse, requestId, cancelled };

@@ -131,6 +131,30 @@ def test_summary_reports_loose_refusals_and_accuracy_when_parsed():
     assert s["no_rag"]["accuracy_when_parsed"] == 1.0                      # 1 parsed answer, and it is right
 
 
+def test_summary_reports_per_label_recall_and_balanced_accuracy():
+    # A model that answers "no" to everything: recall yes 0, no 1 -> balanced accuracy 0.5,
+    # even though plain accuracy would look fine on a no-heavy set.
+    items = [{**ITEM, "pubid": str(i), "label": lab} for i, lab in enumerate(["yes", "no", "no", "maybe"])]
+    results = [_result(str(i), oracle="No. Nothing. [Source 1]") for i in range(4)]
+    s = summarise(results, items, model="m")
+    assert s["oracle"]["recall"] == {"yes": 0.0, "no": 1.0, "maybe": 0.0}
+    assert s["oracle"]["predicted"] == {"yes": 0, "no": 4, "maybe": 0, "unparsed_or_refused": 0}
+    assert s["oracle"]["balanced_accuracy"] == round(1 / 3, 4)   # mean recall over the 3 labels
+
+
+def test_run_config_keeps_the_versions_that_produced_the_answers():
+    from scripts.finetune.eval_reader import run_config
+
+    old = {"ollama_version": "0.40.22", "ollama_model_digest": "aaa", "relevance_threshold": 0.63}
+    now = {"ollama_version": "0.40.25", "ollama_model_digest": "aaa", "relevance_threshold": 0.63}
+    # No new answers generated: the answers still come from the old engine version.
+    assert run_config(old, now, new_answers=0)["ollama_version"] == "0.40.22"
+    # New answers generated: record the current version, and flag a mix if it changed.
+    mixed = run_config(old, now, new_answers=20)
+    assert mixed["ollama_version"] == "0.40.25" and mixed["mixed_ollama_versions"] == ["0.40.22", "0.40.25"]
+    assert run_config(None, now, new_answers=500) == now
+
+
 def test_ollama_version_reads_the_server_version():
     from scripts.finetune.eval_reader import ollama_version
 

@@ -28,7 +28,9 @@ from scripts.finetune.reader_format import (
     ("  **No.** It does not", "no"),
     ("yes, according to [Source 1]", "yes"),
     ("The evidence is mixed. Some...", "maybe"),
-    ("Yes it does, per [Source 2].", "yes"),
+    ("Yes it does, per [Source 2].", None),          # verdict word must end with punctuation
+    ("No significant correlation was found.", None),  # a finding, not a verdict
+    ("No: the sources disagree.", "no"),
     ("Yesterday the study...", None),
     ("Not enough evidence.", None),
     ("I can't answer that from the retrieved sources", None),

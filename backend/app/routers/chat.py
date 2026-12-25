@@ -13,9 +13,11 @@ from app.models.database import Attachment, Conversation, HealthProfile, Message
 from app.models.schemas import ChatRequest
 from app.prompts.medical import (
     NO_RETRIEVED_EVIDENCE_MESSAGE,
+    MODEL_ONLY_DISCLAIMER,
     build_closed_book_prompt,
     build_grounded_query,
     build_system_prompt,
+    has_model_only_disclaimer,
 )
 from app.routers.auth import get_current_user
 from app.services import rag_service, reasoning_service
@@ -268,6 +270,13 @@ async def chat(
                     full_response += token
                     token_chunks += 1
                     yield json.dumps({"type": "token", "content": token})
+                # The label must live in the saved answer itself, not only in the
+                # live UI badge: a reloaded conversation has no badge, and base
+                # models often skip the disclaimer. So add it if the model didn't.
+                if full_response and not has_model_only_disclaimer(full_response):
+                    note = "\n\n" + MODEL_ONLY_DISCLAIMER
+                    full_response += note
+                    yield json.dumps({"type": "token", "content": note})
                 sources = []
             else:
                 yield json.dumps(
@@ -419,6 +428,7 @@ async def chat(
                         "conversation_id": conversation_id,
                         "request_id": req_id,
                         "sources": [],
+                        "model_only": model_only,
                     }
                 )
             else:

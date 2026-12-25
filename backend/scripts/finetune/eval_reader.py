@@ -79,6 +79,24 @@ def ollama_version(host: str, fetch: Callable[[str], dict] = _fetch_json) -> str
         return None
 
 
+def run_config(previous: dict | None, current: dict, new_answers: int) -> dict:
+    """
+    The config recorded with a summary must describe the engine that produced the ANSWERS.
+
+    Re-summarising old answers (new_answers == 0) keeps the previous config, so a
+    later Ollama update doesn't relabel old results. If new answers were added under
+    a different Ollama version, the summary is flagged as mixed.
+    """
+    if previous is None:
+        return current
+    if new_answers == 0:
+        return {**current, "ollama_version": previous.get("ollama_version"),
+                "ollama_model_digest": previous.get("ollama_model_digest")}
+    if previous.get("ollama_version") not in (None, current.get("ollama_version")):
+        return {**current, "mixed_ollama_versions": [previous["ollama_version"], current["ollama_version"]]}
+    return current
+
+
 def safe_name(model: str) -> str:
     """Model name → file-name-safe string ("qwen2.5:1.5b-instruct" → "qwen2.5_1.5b-instruct")."""
     return re.sub(r"[^A-Za-z0-9._-]", "_", model)
@@ -143,6 +161,32 @@ def _accuracy_when_parsed(pairs: list[tuple[dict, dict]], key: str) -> float:
     return _rate(sum(parse_verdict(r[key]) == i["label"] for r, i in parsed), len(parsed))
 
 
+LABELS = ("yes", "no", "maybe")
+
+
+def _label_breakdown(pairs: list[tuple[dict, dict]], key: str) -> dict:
+    """
+    Per-label view of one condition (a compact confusion matrix):
+      recall[label]     share of items with that gold label answered with that label
+      predicted[label]  how often the model gave each verdict
+      balanced_accuracy mean recall over the labels present - unlike plain accuracy,
+                        a model that always says one verdict cannot score well on it.
+    """
+    recall = {}
+    for label in LABELS:
+        gold = [(r, i) for r, i in pairs if i["label"] == label]
+        recall[label] = _rate(sum(_correct(r[key], label) for r, _ in gold), len(gold))
+    present = [label for label in LABELS if any(i["label"] == label for _, i in pairs)]
+    verdicts = [parse_verdict(r[key]) if r[key] else None for r, _ in pairs]
+    predicted = {label: verdicts.count(label) for label in LABELS}
+    predicted["unparsed_or_refused"] = verdicts.count(None)
+    return {
+        "recall": recall,
+        "predicted": predicted,
+        "balanced_accuracy": round(sum(recall[label] for label in present) / len(present), 4) if present else 0.0,
+    }
+
+
 def summarise(results: list[dict], items: list[dict], model: str, subsampled: bool = False) -> dict:
     by_id = {item["pubid"]: item for item in items}
     pairs = [(r, by_id[r["pubid"]]) for r in results if r["pubid"] in by_id]
@@ -176,6 +220,7 @@ def summarise(results: list[dict], items: list[dict], model: str, subsampled: bo
             "parse_rate": _rate(no_rag_parsed, n),
             "accuracy_when_parsed": _accuracy_when_parsed(pairs, "no_rag"),
             "disclaimer_rate": _rate(disclaimers, n),
+            **_label_breakdown(pairs, "no_rag"),
         },
         "retrieved": {
             "decision_accuracy": _rate(sum(_correct(r["retrieved"], i["label"]) for r, i in pairs), n),
@@ -186,6 +231,7 @@ def summarise(results: list[dict], items: list[dict], model: str, subsampled: bo
             "accuracy_on_misses": _rate(sum(_correct(r["retrieved"], i["label"]) for r, i in misses), len(misses)),
             "refusal_on_misses": _rate(sum(refused(r) for r, _ in misses), len(misses)),
             "gate_abstentions": sum(r["gate_abstained"] for r, _ in pairs),
+            **_label_breakdown(pairs, "retrieved"),
         },
         "oracle": {
             "decision_accuracy": _rate(sum(_correct(r["oracle"], i["label"]) for r, i in pairs), n),
@@ -194,6 +240,7 @@ def summarise(results: list[dict], items: list[dict], model: str, subsampled: bo
             "false_refusal_rate": _rate(len(oracle_refusals), n),
             "citation_rate": _rate(len(with_citations), len(non_refusal)),
             "citation_validity": _rate(len(valid), len(with_citations)),
+            **_label_breakdown(pairs, "oracle"),
         },
         "unanswerable": {
             kind: {
@@ -301,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
 
     results = _load_jsonl(raw_path)
     summary = summarise(results, items, args.model, subsampled=bool(args.limit))
-    summary["config"] = {
+    current = {
         "gen_options": GEN_OPTIONS,
         "relevance_threshold": rag_service.RELEVANCE_THRESHOLD,
         "embedding_model": settings.embedding_model,
@@ -311,6 +358,8 @@ def main(argv: list[str] | None = None) -> int:
         "ollama_version": ollama_version(settings.ollama_host),
     }
     out_path = RESULTS_DIR / f"{safe_name(args.model)}.summary.json"
+    previous = json.loads(out_path.read_text(encoding="utf-8")).get("config") if out_path.exists() else None
+    summary["config"] = run_config(previous, current, new_answers=len(todo))
     out_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: summary[k] for k in ("no_rag", "retrieved", "oracle", "unanswerable")}, indent=2))
     print(f"Wrote {out_path.relative_to(BACKEND_DIR)}")

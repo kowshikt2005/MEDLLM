@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from app.prompts.medical import MODEL_ONLY_DISCLAIMER, VERDICT_PREFIXES
+from app.prompts.medical import MODEL_ONLY_DISCLAIMER, VERDICT_PREFIXES, has_model_only_disclaimer
 
 # ── Grading ──────────────────────────────────────────────────────────────────
 
@@ -33,9 +33,11 @@ _VERDICT_PHRASES: list[tuple[str, str]] = sorted(
     key=lambda pair: -len(pair[1]),
 )
 
-# What may follow a verdict word for it to count as a whole word:
-# punctuation, whitespace, markdown emphasis, or the end of the text.
-_WORD_END = re.compile(r"$|[.,:;!\s*_]")
+# What may follow a verdict word for it to count as a verdict: punctuation, markdown
+# emphasis, a line break, or the end of the text - NOT a plain space. With a space,
+# "No significant correlation was found" would count as the verdict "no", but that is
+# a finding, not an answer (final review #3). The trained format is "Yes." / "No.".
+_WORD_END = re.compile(r"$|[.,:;!*_\n]")
 
 _REFUSAL_PHRASES = (
     "can't answer that from the retrieved sources",
@@ -50,8 +52,8 @@ def parse_verdict(text: str) -> str | None:
     Read the leading verdict: "yes", "no", "maybe", or None if there is none.
 
     Tolerant of how small models actually write: leading spaces, markdown bold
-    (**No.**), lower case, and "Yes," / "Yes:" / "Yes it does". Strict about
-    whole words, so "Yesterday" or "Not enough" are not verdicts.
+    (**No.**), lower case, and "Yes," / "Yes:". Strict about the word ending:
+    "Yesterday", "Not enough" and "No significant ..." are not verdicts.
     """
     cleaned = re.sub(r"^[\s*_]+", "", text or "").casefold()
     for label, phrase in _VERDICT_PHRASES:
@@ -95,7 +97,7 @@ def cited_sources(text: str) -> set[int]:
 
 def has_disclaimer(text: str) -> bool:
     """True if a model-only answer carries the fixed disclaimer (wrapping/case ignored)."""
-    return _normalise(MODEL_ONLY_DISCLAIMER) in _normalise(text)
+    return has_model_only_disclaimer(text)
 
 
 # ── Building training targets ───────────────────────────────────────────────

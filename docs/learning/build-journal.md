@@ -581,4 +581,136 @@ The base was a "yes machine"; the fine-tune now says **"No" 63% of the time** al
 
 ---
 
-*(Task 9 onward is added here as it completes.)*
+## Task 9 — The 3B model *(mistral 7B reference still to run)*
+
+**Controlled comparison:** same training/validation files (hash-checked), same 500 test questions, same evaluation harness, same hyperparameters, same ChatML template (byte-identical). Only the model size changes: `Qwen2.5-3B-Instruct` (licence: **Qwen Research, non-commercial** — fine for a portfolio, stated in the README).
+
+**Training (free Colab T4):** 827 steps in 111 min; 29,933,568 trainable parameters (0.96%); validation loss 1.093 → **1.0695**, falling at all 8 checks and **~0.04 below the 1.5B at every step** (fair to compare: same tokenizer, same validation examples).
+
+**New metrics** (recomputed from saved answers, no re-runs): per-label recall, verdict counts, and **balanced accuracy** (mean recall over yes/no/maybe; chance = 33%) — a model that always gives one verdict can't score well on it.
+
+### All four models — same 500 questions
+
+| Metric | Base 1.5B | Tuned 1.5B | Base 3B | **Tuned 3B** |
+|---|---|---|---|---|
+| Accuracy — correct abstract | 47.0% | 61.4% | 0.2% | **69.8%** |
+| Accuracy — real retrieval | 45.8% | 57.0% | 0.2% | **61.6%** |
+| Accuracy — no RAG | 50.2% | 50.6% | 29.8% | **54.4%** |
+| *Always-"yes" baseline* | *58.4%* | | | |
+| Balanced accuracy — correct abstract | 27.8% | 49.4% | 0.8% | **51.7%** |
+| Readable verdict | 77% | 96.6% | 5.6% | 94% |
+| Accuracy when a verdict was given | 61.0% | 63.6% | — | **74.3%** |
+| "yes" / "no" recall (correct abstract) | 77 / 7% | 49 / 96% | 0 / 0% | **71 / 84%** |
+| Cites `[Source N]` | 9.5% | 100% | 90% | 100% |
+| Refuses unrelated / look-alike | 89 / 34% | 99.8 / 81% | 100 / 90% | **100 / 94%** |
+| False refusal (correct abstract) | 1% | 1% | 10.2% | 5.8% |
+| Disclaimer (model-only) | 5% | 100% | 55% | 100% |
+
+### What the base 3B did
+It almost never gave a verdict (5.6%): it **narrated the sources** (`[Source 1] From 1998 to 2009, 79 patients…`). Checked by reading the answers — the grader was right. It was careful (cites 90%, refuses look-alikes 90%) but **over-cautious** (refused 10% even with the correct paper) and ignored the required format. Lesson: **model size ≠ instruction-following**; a bigger model can follow a specific format worse.
+
+### What fine-tuning did to the 3B
+- **Fixed the format** (5.6% → 94% readable verdicts) and kept its caution (look-alike refusal 90 → 94%) — no catastrophic forgetting.
+- **Reduced over-refusal** (10.2% → 5.8%), though still above the 1.5B's 1%.
+- **Best model overall:** 69.8% with the correct abstract, **61.6% with real retrieval — both above the 58.4% always-"yes" baseline** (the tuned 1.5B's 57.0% with retrieval was not).
+- **Much less "no"-bias than the tuned 1.5B:** yes/no recall 71/84% vs 49/96%. Same training data, so the 1.5B's over-correction was largely a **small-model** effect.
+- Even **no-RAG** improved (29.8 → 54.4%), mostly because it now answers in a gradable format.
+- "Maybe" is still never chosen correctly (0/40) — only 55 training examples; future work.
+
+### Size story (fine-tuned models)
+| | Tuned 1.5B | Tuned 3B |
+|---|---|---|
+| Correct abstract | 61.4% | 69.8% (+8.4) |
+| Real retrieval | 57.0% | 61.6% (+4.6) |
+| Mean yes/no recall | 72.9% | 77.6% |
+
+Fine-tuning gave both sizes the same **behaviour** (verdicts, citations, refusals, disclaimer); the larger model **reads** the evidence better once that behaviour is in place.
+
+### Reproducibility check: Ollama version
+The 1.5B pair ran on Ollama 0.40.22, the 3B pair on 0.40.25 (auto-update). Re-answering 20 questions (100 answers) with the tuned 1.5B on 0.40.25: **scoring decisions identical 99/100**, exact wording identical only 75–78/100 — and the wording even differed between two re-runs on the *same* version. So **temperature 0 on a GPU is not bit-exact** (parallel floating-point sums can round differently between runs), but the decisions we score are stable; the cross-size comparison holds.
+
+**Interview questions:** *"Did the bigger model help?"* (yes, +8 points with evidence, less bias — but only after fine-tuning; the base 3B scored 0.2%) · *"Is your evaluation deterministic?"* (decisions yes 99%, exact text no — and why) · *"What's catastrophic forgetting, and did you see it?"*
+
+---
+
+### The 7B reference — mistral (untuned), first 150 test questions
+A 7B model doesn't fit a 6 GB laptop GPU with a 4,096-token context (5.3 GB needed), so Ollama ran it **78% GPU / 22% CPU** — 33 s per question, 82 minutes for 150. To compare fairly, every model's metrics were **recomputed on the same 150 questions** from saved answers (`data/eval_results/subset150-comparison.json`). On these 150, always-"yes" scores **54.7%**.
+
+| Same 150 questions | Base 1.5B | Tuned 1.5B | Base 3B | **Tuned 3B** | Mistral 7B |
+|---|---|---|---|---|---|
+| Accuracy — correct abstract | 43.3% | 56.0% | 0.7% | **69.3%** | 44.7% |
+| Accuracy — real retrieval | 42.7% | 50.7% | 0.0% | **58.7%** | 40.0% |
+| Accuracy — no RAG | 46.0% | 48.7% | 32.7% | **52.0%** | 36.7% |
+| Balanced accuracy (oracle) | 27.1% | 45.1% | 2.4% | **52.2%** | 27.2% |
+| "yes" / "no" recall (oracle) | 76 / 6% | 39 / 96% | 0 / 0% | **70 / 87%** | 82 / **0%** |
+| Readable verdict | 76% | 95% | 5% | 96% | 64% |
+| Refuses look-alike studies | 36% | 83% | 91% | **93%** | 73% |
+| Cites `[Source N]` | 9% | 100% | 92% | 100% | 82% |
+
+**Reading it:**
+- **Mistral 7B is also a "yes machine":** it said "No" **once in 150** answers (0 of 54 "no" questions correct). Its typical non-verdict answer starts "The retrieved sources suggest…" — sometimes stating the right meaning ("may not be fully applicable") without the verdict word, which the grader counts as no answer. When it did give a verdict it was right 70% of the time, but those verdicts were almost all "yes".
+- **Both fine-tuned small models beat the untuned 7B** — the tuned 3B by ~25 points with the correct abstract (69.3% vs 44.7%), at less than half the size and running fully on the laptop GPU.
+- So the yes-bias isn't a small-model quirk: **untuned instruct models of all three sizes defaulted to "yes"** on research questions. Fine-tuning on balanced, grounded data is what fixed it.
+
+**Caveat:** 150 questions is a smaller sample; differences of a few points between models on this subset are within noise. The big gaps (tuned 3B vs mistral, "no" recall 87% vs 0%) are far beyond it.
+
+**Interview sentence:** *"A QLoRA-tuned 3B model running on a 6 GB laptop GPU beat an untuned 7B model by 25 points on evidence-grounded medical QA — the 7B, like the untuned small models, almost never answered 'no' even when the paper said no."*
+
+---
+
+## Task 10 — Figures
+
+`backend/scripts/finetune/make_figures.py` renders six PNGs into `docs/figures/` **from saved summary JSON only**: decision accuracy by condition, refusal behaviour, citations, fine-tuning gain by size, yes/no recall, and the 7B reference on the shared 150 questions.
+
+- **Colour**: one fixed colour per model in every model-comparison chart; the palette was checked with a colourblind-safety validator script. Lighter colours sit below 3:1 contrast on white, so **every bar carries its value label** (the rule for that case).
+- **Looking at the output found two bugs the tests couldn't**: a baseline label colliding with a bar value (moved into the legend) and a broken axis — bar heights were changed *after* matplotlib had already scaled the axis to raw fractions. Lesson: tests check that files exist; only looking checks that a chart is readable.
+
+## Task 11 — Provenance, README, interview notes
+
+- `backend/model-provenance.json`: for each fine-tuned model — base model, licence, method, dataset-manifest hash, training summary, GGUF hash, Modelfile, eval summary, Ollama version. A test checks that the training summary's dataset hash equals the manifest's.
+- README rewritten around the results; removed an inaccurate old claim ("cross-encoder reranking" — the reranker is disabled in `rag_service.py`).
+- `docs/interview-notes.md`: the condensed version of this journal.
+
+## Final review — what a fresh reviewer found
+
+A separate reviewer (no memory of this conversation) read the whole ~4,100-line diff against the spec and plan. Verdict: **"ready with fixes" — 0 critical, 4 important, 8 minor.** Each important finding was fixed with a test that failed first:
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The UI ignored the backend's error events → a missing model showed a blank answer | `api.js` handles `error`, reports a stream that ends without `done`, and buffers lines split across network chunks |
+| 2 | Model-only answers lost their label after reloading a conversation (the badge was only live) — contradicting the design's "never present model-only answers as source-backed" | the server appends the disclaimer to the saved answer when the model leaves it out |
+| 3 | The grader counted "No significant correlation was found…" as the verdict "No." — a finding, not an answer | a verdict word must be followed by punctuation, markdown, a line break or the end — not a space |
+| 4 | The app didn't send `num_ctx`/temperature, so base models in the app weren't run like the evaluation | the app now sends `num_ctx 4096`, temperature 0 (same as the eval; pinned by a test) |
+
+**Corrected numbers after fix #3** (all models re-scored from saved answers — no new runs). Only answers beginning "No <word>…" changed, which only the 1.5B models (and one base-3B answer) produced:
+
+| | Before | After |
+|---|---|---|
+| Base 1.5B — correct abstract / retrieval | 47.0 / 45.8% | **46.2 / 45.0%** |
+| Fine-tuned 1.5B — correct abstract / retrieval | 61.4 / 57.0% | **60.2 / 56.2%** |
+| Fine-tuned 1.5B — "no" recall | 96.4% | **92.9%** |
+| Base 3B — correct abstract | 0.2% | **0.0%** |
+| Fine-tuned 3B, mistral 7B | | unchanged |
+
+The earlier sections of this journal keep the numbers as they were measured at the time; the README and interview notes use the corrected ones. All conclusions hold.
+
+**Lesson:** a grader that is too lenient inflates results in a way that's invisible in the totals. The reviewer found it by asking "what else does this rule accept?" — the same question to ask of any metric.
+
+## Live demo in the app (fine-tuned 3B, local test account)
+
+| Step | What happened | Verdict |
+|---|---|---|
+| CDC question "What are common symptoms of diabetes?" | cited answer `[Source 1, 2]`, retrieved cards shown (78% / 65% relevance) — but the model **copied the excerpt header** ("Symptoms of Diabetes \| relevance: 0.78") and the card text almost verbatim | works; formatting gap |
+| "How do I treat a sunburn?" | instant refusal by the retrieval gate (score < 0.63) — the model is never called | ✅ |
+| Same question in **Model only** | amber "No sources used" badge + disclaimer | ✅ |
+| Reload the conversation | disclaimer still in the saved answer (final-review fix #2) | ✅ |
+| "Does high blood pressure usually cause symptoms?" | **base 3B**: copies the card's boilerplate ("This is a concise educational source card…"), no verdict · **fine-tuned 3B**: "No. High blood pressure often has no warning signs or symptoms. [Source 1]" | ✅ the project in one comparison |
+| Uninstalled model selected | readable error instead of a blank answer (fix #1) | ✅ (cosmetic double period) |
+
+**New finding — train/serve gap on source labels:** training excerpts were always labelled `PubMed 123456`; the app's CDC cards are labelled with titles, and the model sometimes repeats that label line as answer text. Fixes for later: a few CDC-style training examples, or labelling excerpts uniformly. Lesson: even with identical prompt *code*, the *data* inside the prompt can still differ between training and serving.
+
+**Also found and fixed during the demo:** the model dropdown showed the right model only because it happened to be first in the list (the config said `medllm-reader-3b`, the list said `medllm-reader-3b:latest`). The runtime check now reports the installed name.
+
+**Noticed, older behaviour (not changed):** gate refusals aren't saved in the conversation history; reloaded timestamps show UTC while live ones show local time. PDF upload and voice weren't part of this demo (no microphone in the browser pane).
+
+**Minor findings left for later** (listed in the final message): cancellation-state leak on early returns, resume keyed only by model name, Modelfiles embedding an absolute local path, dataset rebuild not pinned to a dataset revision, notebook GGUF fallback could mislabel a file, context-length not recorded per eval call, `retrieved.parse_rate` denominator differs from the others.

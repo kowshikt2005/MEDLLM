@@ -113,7 +113,9 @@ def inspect_runtime(
     )
     return RuntimeStatus(
         ollama_available=True,
-        selected_model=selected_model,
+        # Report the installed name ("x:latest", not the bare "x" from config) so the
+        # UI's model dropdown, which lists installed names, selects this exact model.
+        selected_model=selected.name,
         selected_model_available=True,
         selected_model_matches_baseline=matches_baseline,
         models=models,

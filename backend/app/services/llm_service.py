@@ -38,7 +38,11 @@ class LLMService:
 
     def _chat_request(self, full_messages: list[dict], stream: bool, force_cpu: bool = False, model: str | None = None):
         """Execute one Ollama chat request with optional CPU-only fallback settings."""
-        options = {"num_gpu": 0} if force_cpu else None
+        # Same generation settings as the evaluation (eval_reader.GEN_OPTIONS), so
+        # what you see in the app matches the measured behaviour.
+        options = {"num_ctx": settings.llm_num_ctx, "temperature": settings.llm_temperature}
+        if force_cpu:
+            options["num_gpu"] = 0
         return self.client.chat(
             model=model or self.model,
             messages=full_messages,

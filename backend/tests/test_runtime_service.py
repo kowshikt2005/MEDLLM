@@ -112,3 +112,15 @@ def test_retired_model_is_blocked_with_or_without_tag():
     assert status.selected_model_available is False
     assert "retired" in status.message
     assert status.models == []
+
+
+def test_inspect_runtime_reports_the_installed_name_for_a_bare_selection():
+    # The UI dropdown lists installed names ("x:latest"); reporting the same name lets it
+    # select the model that is actually used, wherever it sits in the list.
+    status = inspect_runtime(
+        FakeClient({"models": [{"name": "other:latest"}, {"name": "medllm-reader-3b:latest"}]}),
+        selected_model="medllm-reader-3b",
+        baseline_identifier=None,
+    )
+
+    assert status.selected_model == "medllm-reader-3b:latest"

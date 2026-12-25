@@ -32,8 +32,13 @@ class Settings(BaseSettings):
     # ── Groq (reasoning mode — optional) ─────────────────
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
-    # Temperature for medical answers (low = more factual)
-    llm_temperature: float = 0.1
+    # Temperature for medical answers. 0 = always the most likely token, which is
+    # also what the evaluation used, so the app behaves like the measured numbers.
+    llm_temperature: float = 0.0
+    # Context window sent with every local chat request (same as the evaluation).
+    # Without it, a model's default window can be smaller than a grounded prompt,
+    # and Ollama would cut off the start of the prompt - the instructions.
+    llm_num_ctx: int = 4096
     reasoning_plan_timeout_seconds: int = 25
     reasoning_research_timeout_seconds: int = 120
     reasoning_synthesis_timeout_seconds: int = 120

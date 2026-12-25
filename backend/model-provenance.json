@@ -20,5 +20,48 @@
     "inventory_command": "ollama list",
     "details_command": "ollama show mistral:latest --modelfile",
     "runtime_endpoint": "GET /api/runtime"
-  }
+  },
+  "fine_tuned": [
+    {
+      "ollama_model": "medllm-reader-1.5b",
+      "ollama_id": "dad00240aa90",
+      "base_model": "unsloth/Qwen2.5-1.5B-Instruct",
+      "base_ollama_model": "qwen2.5:1.5b-instruct",
+      "base_licence": "Apache-2.0",
+      "method": "QLoRA (4-bit NF4 base, LoRA r=16 alpha=16 on q,k,v,o,gate,up,down), responses-only loss, 1 epoch, merged then quantised to GGUF Q4_K_M",
+      "dataset": "qiaojin/PubMedQA (MIT) \u2014 pqa_artificial train, pqa_labeled seed-42 val/test split",
+      "dataset_manifest_sha256": "1752365793a7f4acc9efdac41d98e5b5ed087365d219d30386ad432c9ddb4ab3",
+      "train_summary_path": "finetune/train-summary-1.5b.json",
+      "trainable_parameters": 18464768,
+      "best_eval_loss": 1.1088,
+      "train_runtime_minutes": 62.0,
+      "train_gpu": "Tesla T4",
+      "gguf_file": "finetune/medllm-reader-1.5b-Q4_K_M.gguf (not committed)",
+      "gguf_sha256": "46f091dc686d2b0c971a8c5dfe835008dbf3688d0e7171c9965b9879b05d197e",
+      "modelfile_path": "finetune/Modelfile.1.5b",
+      "eval_summary_path": "data/eval_results/medllm-reader-1.5b.summary.json",
+      "eval_ollama_version": "0.40.22"
+    },
+    {
+      "ollama_model": "medllm-reader-3b",
+      "ollama_id": "e4f3c5f322bb",
+      "base_model": "unsloth/Qwen2.5-3B-Instruct",
+      "base_ollama_model": "qwen2.5:3b-instruct",
+      "base_licence": "Qwen Research License (non-commercial)",
+      "method": "QLoRA (4-bit NF4 base, LoRA r=16 alpha=16 on q,k,v,o,gate,up,down), responses-only loss, 1 epoch, merged then quantised to GGUF Q4_K_M",
+      "dataset": "qiaojin/PubMedQA (MIT) \u2014 pqa_artificial train, pqa_labeled seed-42 val/test split",
+      "dataset_manifest_sha256": "1752365793a7f4acc9efdac41d98e5b5ed087365d219d30386ad432c9ddb4ab3",
+      "train_summary_path": "finetune/train-summary-3b.json",
+      "trainable_parameters": 29933568,
+      "best_eval_loss": 1.0695,
+      "train_runtime_minutes": 111.3,
+      "train_gpu": "Tesla T4",
+      "gguf_file": "finetune/medllm-reader-3b-Q4_K_M.gguf (not committed)",
+      "gguf_sha256": "4a56439df7bd32534015c0da9383ca66c5584d7f6f4d27f77eacc408c770612e",
+      "modelfile_path": "finetune/Modelfile.3b",
+      "eval_summary_path": "data/eval_results/medllm-reader-3b.summary.json",
+      "eval_ollama_version": "0.40.25"
+    }
+  ],
+  "fine_tuned_note": "Fine-tuned readers for evidence-grounded answers. Evaluated on 500 held-out PubMedQA questions; see README results. No medical reliability or accuracy claim is made."
 }
